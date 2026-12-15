@@ -92,9 +92,16 @@ from source-derived expectations and from proposals that have not been tested.
 - Existing simulation logs under `simulate/sim/`
 - `plans/` for proposals and remaining verification work
 
-## Placeholder stage
+## Implementation status
 
-The first documentation pass creates the section titles and toctree structure.
-Placeholder pages should contain only short TODO statements and no unsupported
-technical claims. After the structure is approved, page content will be added
-section by section and validated against repository evidence.
+The complete navigable structure is now populated with a first content pass
+covering onboarding, RTL simulation, architecture, boot/reset, firmware,
+FPGA workflows, accelerator integration, extension guidance, verification,
+reference, and troubleshooting. Technical claims are bounded by current
+repository evidence and board/bitstream caveats; source-level statements are
+not presented as FPGA qualification.
+
+The guide should be kept synchronized with RTL, SDK, configuration, and
+verified test logs. Re-run the strict Sphinx build after documentation edits,
+and update evidence status when new simulation or hardware results are
+available.

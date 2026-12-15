@@ -1,9 +1,9 @@
 Reference
 =========
 
-.. todo::
-
-   Consolidate stable command, environment, map, and terminology references.
+This section collects frequently used commands and source-derived platform
+references. Always compare the address/IRQ maps and environment with the
+current configuration and target bitstream.
 
 .. toctree::
    :maxdepth: 2

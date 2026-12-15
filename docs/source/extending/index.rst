@@ -1,10 +1,10 @@
 Extending milliSoC
 ==================
 
-.. todo::
-
-   Explain repository-supported extension patterns and the required
-   cross-layer updates.
+Platform changes cross RTL, firmware, configuration, verification, and often
+board constraints. Keep interfaces explicit and update all affected layers
+together. The following pages provide checklists, not substitute design
+reviews.
 
 .. toctree::
    :maxdepth: 2

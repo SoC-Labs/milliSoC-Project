@@ -1,10 +1,13 @@
 Boot and reset
 ==============
 
-.. todo::
+The supported baseline is R5-first: boot ROM starts the R5 bootloader, which
+reads the flash-image preamble, preloads both TCM images with DMA350, releases
+the M85, and branches to the R5 application.
 
-   Explain the complete boot and reset lifecycle, including supported
-   power-on, warm-reset, local-reset, and recovery procedures.
+This section describes the image format and control sequence. It does not
+replace a board-specific reset/recovery procedure. Distinguish a board
+power-cycle from a debugger reset, a system reset, and a local processor reset.
 
 .. toctree::
    :maxdepth: 2
