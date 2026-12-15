@@ -6,15 +6,19 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = 'DSP SoC Reference Design'
-copyright = '2025, SoCLabs'
+project = 'milliSoC'
+copyright = '2026, SoCLabs'
 author = 'Daniel Newbrook'
-release = '1'
+release = 'Development'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
-extensions = ['sphinxcontrib.imagesvg','sphinx.ext.imgconverter']
+extensions = [
+    'sphinx.ext.todo',
+    'sphinx.ext.imgconverter',
+]
+todo_include_todos = True
 
 templates_path = ['_templates']
 exclude_patterns = []

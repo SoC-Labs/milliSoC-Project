@@ -29,7 +29,27 @@ module millisoc_fpga_wrapper(
     // M85 ITM trace output through the CoreSight TPIU
     output wire             CS_T_CLK,
     output wire [15:0]      CS_T_D,
-    output wire             CS_T_CTL
+    output wire             CS_T_CTL,
+
+    // DDR 
+    input  wire             c0_sys_clk_n,
+    input  wire             c0_sys_clk_p,
+
+    output wire             c0_ddr4_act_n,
+    output wire [16:0]      c0_ddr4_adr,
+    output wire [1:0]       c0_ddr4_ba,
+    output wire [0:0]       c0_ddr4_bg,
+    output wire             c0_ddr4_ck_c,
+    output wire             c0_ddr4_ck_t,
+    output wire             c0_ddr4_cke,
+    output wire             c0_ddr4_cs_n,
+    inout wire [7:0]        c0_ddr4_dm_dbi_n,
+    inout wire [63:0]       c0_ddr4_dq,
+    inout wire [7:0]        c0_ddr4_dqs_c,
+    inout wire [7:0]        c0_ddr4_dqs_t,
+    output wire             c0_ddr4_odt,
+    output wire             c0_ddr4_reset_n
+
 
 );
 
@@ -57,9 +77,50 @@ wire SWDOEN;
 assign SWDITMS = CS_TMS;
 assign CS_TMS = SWDOEN ? SWDO : 1'bz;
 
+// EXT AXI bus
+
+wire [8:0]      AWID_EXT;
+wire [31:0]     AWADDR_EXT;
+wire [7:0]      AWLEN_EXT;
+wire [2:0]      AWSIZE_EXT;
+wire [1:0]      AWBURST_EXT;
+wire            AWLOCK_EXT;
+wire [3:0]      AWCACHE_EXT;
+wire [2:0]      AWPROT_EXT;
+wire            AWVALID_EXT;
+wire            AWREADY_EXT;
+wire [63:0]     WDATA_EXT;
+wire [7:0]      WSTRB_EXT;
+wire            WLAST_EXT;
+wire            WVALID_EXT;
+wire            WREADY_EXT;
+wire  [8:0]     BID_EXT;
+wire  [1:0]     BRESP_EXT;
+wire            BVALID_EXT;
+wire            BREADY_EXT;
+wire [8:0]      ARID_EXT;
+wire [31:0]     ARADDR_EXT;
+wire [7:0]      ARLEN_EXT;
+wire [2:0]      ARSIZE_EXT;
+wire [1:0]      ARBURST_EXT;
+wire            ARLOCK_EXT;
+wire [3:0]      ARCACHE_EXT;
+wire [2:0]      ARPROT_EXT;
+wire            ARVALID_EXT;
+wire            ARREADY_EXT;
+wire  [8:0]     RID_EXT;
+wire  [63:0]    RDATA_EXT;
+wire  [1:0]     RRESP_EXT;
+wire            RLAST_EXT;
+wire            RVALID_EXT;
+wire            RREADY_EXT;
+
+wire EXT_CLK;
+
 millisoc_system u_millisoc(
     .FCLK(OSCCLK[1]),
     .RT_CLK(OSCCLK[0]), // 24 MHz fixed clock for RT peripherals
+    .EXT_CLK(EXT_CLK),
     .nPORESET(CB_nPOR),
     .QSPI_SCLK(QSPI_SCLK),
     .QSPI_nCS(QSPI_nCS),
@@ -104,7 +165,109 @@ millisoc_system u_millisoc(
 
     .TRACECLK(CS_T_CLK),
     .TRACEDATA(CS_T_D[3:0]),
-    .TRACECTL(CS_T_CTL)
+    .TRACECTL(CS_T_CTL),
+
+    .AWID_EXT(AWID_EXT),
+    .AWADDR_EXT(AWADDR_EXT),
+    .AWLEN_EXT(AWLEN_EXT),
+    .AWSIZE_EXT(AWSIZE_EXT),
+    .AWBURST_EXT(AWBURST_EXT),
+    .AWLOCK_EXT(AWLOCK_EXT),
+    .AWCACHE_EXT(AWCACHE_EXT),
+    .AWPROT_EXT(AWPROT_EXT),
+    .AWVALID_EXT(AWVALID_EXT),
+    .AWREADY_EXT(AWREADY_EXT),
+    .WDATA_EXT(WDATA_EXT),
+    .WSTRB_EXT(WSTRB_EXT),
+    .WLAST_EXT(WLAST_EXT),
+    .WVALID_EXT(WVALID_EXT),
+    .WREADY_EXT(WREADY_EXT),
+    .BID_EXT(BID_EXT),
+    .BRESP_EXT(BRESP_EXT),
+    .BVALID_EXT(BVALID_EXT),
+    .BREADY_EXT(BREADY_EXT),
+    .ARID_EXT(ARID_EXT),
+    .ARADDR_EXT(ARADDR_EXT),
+    .ARLEN_EXT(ARLEN_EXT),
+    .ARSIZE_EXT(ARSIZE_EXT),
+    .ARBURST_EXT(ARBURST_EXT),
+    .ARLOCK_EXT(ARLOCK_EXT),
+    .ARCACHE_EXT(ARCACHE_EXT),
+    .ARPROT_EXT(ARPROT_EXT),
+    .ARVALID_EXT(ARVALID_EXT),
+    .ARREADY_EXT(ARREADY_EXT),
+    .RID_EXT(RID_EXT),
+    .RDATA_EXT(RDATA_EXT),
+    .RRESP_EXT(RRESP_EXT),
+    .RLAST_EXT(RLAST_EXT),
+    .RVALID_EXT(RVALID_EXT),
+    .RREADY_EXT(RREADY_EXT)
+);
+
+
+ddr_design_wrapper u_ddr_wrapper(
+    .C0_DDR4_0_act_n(c0_ddr4_act_n),
+    .C0_DDR4_0_adr(c0_ddr4_adr),
+    .C0_DDR4_0_ba(c0_ddr4_ba),
+    .C0_DDR4_0_bg(c0_ddr4_bg),
+    .C0_DDR4_0_ck_c(c0_ddr4_ck_c),
+    .C0_DDR4_0_ck_t(c0_ddr4_ck_t),
+    .C0_DDR4_0_cke(c0_ddr4_cke),
+    .C0_DDR4_0_cs_n(c0_ddr4_cs_n),
+    .C0_DDR4_0_dm_n(c0_ddr4_dm_dbi_n),
+    .C0_DDR4_0_dq(c0_ddr4_dq),
+    .C0_DDR4_0_dqs_c(c0_ddr4_dqs_c),
+    .C0_DDR4_0_dqs_t(c0_ddr4_dqs_t),
+    .C0_DDR4_0_odt(c0_ddr4_odt),
+    .C0_DDR4_0_reset_n(c0_ddr4_reset_n),
+
+    .C0_DDR4_S_AXI_0_araddr(ARADDR_EXT),
+    .C0_DDR4_S_AXI_0_arburst(ARBURST_EXT),
+    .C0_DDR4_S_AXI_0_arcache(ARCACHE_EXT),
+    .C0_DDR4_S_AXI_0_arid(ARID_EXT),
+    .C0_DDR4_S_AXI_0_arlen(ARLEN_EXT),
+    .C0_DDR4_S_AXI_0_arlock(ARLOCK_EXT),
+    .C0_DDR4_S_AXI_0_arprot(ARPROT_EXT),
+    .C0_DDR4_S_AXI_0_arqos(ARQOS_EXT),
+    .C0_DDR4_S_AXI_0_arready(ARREADY_EXT),
+    .C0_DDR4_S_AXI_0_arsize(ARSIZE_EXT),
+    .C0_DDR4_S_AXI_0_arvalid(ARVALID_EXT),
+    .C0_DDR4_S_AXI_0_awaddr(AWADDR_EXT),
+    .C0_DDR4_S_AXI_0_awburst(AWBURST_EXT),
+    .C0_DDR4_S_AXI_0_awcache(AWCACHE_EXT),
+    .C0_DDR4_S_AXI_0_awid(AWID_EXT),
+    .C0_DDR4_S_AXI_0_awlen(AWLEN_EXT),
+    .C0_DDR4_S_AXI_0_awlock(AWLOCK_EXT),
+    .C0_DDR4_S_AXI_0_awprot(AWPROT_EXT),
+    .C0_DDR4_S_AXI_0_awqos(AWQOS_EXT),
+    .C0_DDR4_S_AXI_0_awready(AWREADY_EXT),
+    .C0_DDR4_S_AXI_0_awsize(AWSIZE_EXT),
+    .C0_DDR4_S_AXI_0_awvalid(AWVALID_EXT),
+    .C0_DDR4_S_AXI_0_bid(BID_EXT),
+    .C0_DDR4_S_AXI_0_bready(BREADY_EXT),
+    .C0_DDR4_S_AXI_0_bresp(BRESP_EXT),
+    .C0_DDR4_S_AXI_0_bvalid(BVALID_EXT),
+    .C0_DDR4_S_AXI_0_rdata(RDATA_EXT),
+    .C0_DDR4_S_AXI_0_rid(RID_EXT),
+    .C0_DDR4_S_AXI_0_rlast(RLAST_EXT),
+    .C0_DDR4_S_AXI_0_rready(RREADY_EXT),
+    .C0_DDR4_S_AXI_0_rresp(RRESP_EXT),
+    .C0_DDR4_S_AXI_0_rvalid(RVALID_EXT),
+    .C0_DDR4_S_AXI_0_wdata(WDATA_EXT),
+    .C0_DDR4_S_AXI_0_wlast(WLAST_EXT),
+    .C0_DDR4_S_AXI_0_wready(WREADY_EXT),
+    .C0_DDR4_S_AXI_0_wstrb(WSTRB_EXT),
+    .C0_DDR4_S_AXI_0_wvalid(WVALID_EXT),
+
+    .C0_SYS_CLK_0_clk_n(c0_sys_clk_n),
+    .C0_SYS_CLK_0_clk_p(c0_sys_clk_p),
+    .c0_ddr4_aresetn_0(CB_nPOR),
+    .c0_ddr4_ui_clk_0(EXT_CLK),
+    .c0_ddr4_ui_clk_sync_rst_0(),
+    .c0_init_calib_complete_0(USER_nLED[0]),
+    .dbg_bus_0(),
+    .dbg_clk_0(),
+    .sys_rst_0(~CB_nPOR)
 );
 
 endmodule

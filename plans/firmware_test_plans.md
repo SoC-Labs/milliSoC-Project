@@ -5,7 +5,7 @@
 | **Status** | Draft — derived from `plans/verification_plan.md` |
 | **Scope** | Board-executable firmware test specifications for the R5, M85, and integrated SoC |
 | **Target** | A configured milliSoC FPGA image; board-specific addresses, clocks, pins, and flash policy must be supplied by the platform owner |
-| **Last updated** | 2026-11-11 |
+| **Last updated** | 2026-11-13 |
 
 This document expands the firmware-test IDs in §6.3 of the
 [SoC verification plan](./verification_plan.md) into test designs that can be
@@ -40,10 +40,12 @@ configuration. Where the existing verification-plan marker contract is used,
 each participating UART must additionally end with exactly one
 `*** TEST PASS ***` or `*** TEST FAIL ***` marker.
 
-Tests that involve both cores use a bounded protocol: each phase has a timeout,
-sequence numbers detect stale messages, and the R5 master reports the final
-combined result only after collecting each participant's result. Never treat a
-missing core response or a timeout as success.
+Tests that require inter-core interaction use a bounded protocol: each phase
+has a timeout, sequence numbers detect stale messages, and the R5 master
+reports the final combined result only after collecting each participant's
+result. Independent per-core subtests may emit separate results; the board
+runner must collect every required core result and fail if any is missing.
+Never treat a missing core response or a timeout as success.
 
 ### 1.2 Board-specific inputs required before implementation
 
@@ -77,10 +79,17 @@ silently skipped or reported as passed.
 * Run reset and watchdog tests as isolated cases. Do not request a local reset
   while that core has outstanding bus transactions; the current platform notes
   do not establish that local reset drains traffic.
-* Use only documented, implemented memory ranges. The shared-SRAM implementation
-  is currently 512 KiB at `0x3000_0000` through `0x3007_FFFF`, despite a 1 MiB
-  decoded window. The upper half is documented as an alias, not additional
-  storage. Do not allocate test buffers there.
+* Name reset events precisely: board power-cycle/POR, system reset, local-core
+  reset, and debugger-controlled reset are distinct. A debugger reset flow does
+  not establish physical cold-POR behavior. In the R5-first flow, verify
+  preload and M85 release from the bootloader log/status, not application UART
+  banner order.
+* Use only memory ranges confirmed for the selected bitstream. The current
+  shared-SRAM wrapper's generic-memory address slicing implies 128 KiB under
+  the AXI byte-address convention, while the NIC400 decodes 1 MiB. This is a
+  source-derived expectation, not a physical measurement; until the selected
+  bitstream and address convention are confirmed, block capacity/boundary
+  claims and do not allocate beyond a qualified safe range.
 * Do not assume cache coherency. When a processor and DMA/U85 observe the same
   buffer, use the cache-maintenance operations required by the configured
   platform and test visibility explicitly.
@@ -93,24 +102,25 @@ silently skipped or reported as passed.
 ## 2. Test catalogue and dependencies
 
 IDs and priorities match the firmware layer of the parent verification plan.
-“Both” means each core has its own test image/result and the R5 coordinates the
-run; it does not imply a pre-existing interprocessor protocol.
+“Both” means each core has its own test image/result. The R5 coordinates tests
+that require inter-core interaction; independent per-core subtests are
+collected by the board runner.
 
 | ID | Test | Cores | Priority | Key prerequisite |
 |---|---|---|---|---|
 | FW-BOOT-001 | Cold boot and core release | R5 + M85 | P0 | Known-good flash image and both UARTs |
 | FW-BOOT-002 | Repeated boot after supported reset | R5 + M85 | P1 | Documented system-reset trigger |
-| FW-MEM-001 | Shared SRAM capacity, boundaries, and alias | R5 + M85 | P0 | Correct 512 KiB map and exclusive test window |
+| FW-MEM-001 | Shared SRAM capacity, boundaries, and alias | R5 + M85 | P0 | Profile-confirmed SRAM capacity and exclusive test window |
 | FW-MEM-002 | CPU and DMA memory-access matrix | R5 + M85 | P0 | Verified region/access matrix and fault policy |
 | FW-IRQ-001 | Core interrupt behavior and priority | R5 + M85 | P0 | Correct VIC/NVIC maps and peripheral sources |
 | FW-IRQ-002 | R5 VIC1 peripheral interrupt delivery | R5 | P0 | VIC1 driver support and safe peripheral configuration |
 | FW-RESET-001 | Local, system, and watchdog reset behavior | R5 + M85 | P0 | Reset-cause map and supervised reset/recovery |
-| FW-MHU-001 | Bidirectional MHU and shared-memory handshake | R5 + M85 | P1 | MHU channel map and bounded coordination protocol |
-| FW-DMA-001 | DMA transfer, completion, error, and abort | R5 | P1 | DMA map, permitted transfer regions, and error policy |
+| FW-MHU-001 | Bidirectional MHU with optional shared memory | R5 + M85 | P1 | MHU channel map and bounded coordination protocol |
+| FW-DMA-001 | DMA transfer, completion, error, and abort | R5 + M85 | P1 | DMA channel ownership, permitted transfer regions, and error policy |
 | FW-QSPI-001 | Read-only QSPI/XIP and warm-reset retention | R5 | P1 | Flash map and board recovery path |
 | FW-PERIPH-001 | Peripheral function and interrupt checks | R5 + M85 | P1 | Board wiring, safe pins, peripheral clocks |
 | FW-U85-001 | U85 configuration, memory, IRQ, and inference | M85 (+ R5) | P1 | Working U85 integration, runtime, model, reference outputs |
-| FW-DEBUG-001 | Firmware debug targets plus external DAP checks | R5 + external host | P1 | Authorized debugger and interface access |
+| FW-DEBUG-001 | Firmware debug targets plus external DAP checks | R5 + M85 + external host | P1 | Authorized debugger and interface access |
 | FW-STRESS-001 | Bounded concurrent-load and recovery test | R5 + M85 | P2 | All participating P0/P1 tests stable |
 | FW-PERF-001 | Baseline latency and throughput characterization | R5 + M85 | P2 | Calibrated timer and repeatable board conditions |
 
@@ -139,17 +149,21 @@ from a cold power-on.
 3. R5 reports its startup identity, verifies its expected local execution
    location and writable test data, and records the bootloader's documented
    image/preload outcome if exposed.
-4. R5 releases M85 only after the normal bootloader preload sequence. M85
-   reports its independent build ID, validates its initialized data, and
-   acknowledges startup to R5 using a bounded test handshake.
-5. Each core writes a distinct signature to a reserved test-owned shared-SRAM
-   word, reads back its own signature, and confirms the other core's signature
-   only if that shared-memory route is verified for both masters.
+4. Confirm from the bootloader UART log that both images were preloaded and the
+   bootloader released M85. M85 then reports its independent build ID,
+   validates its initialized data, and acknowledges startup to the R5
+   application using a bounded test handshake.
+5. If the selected bitstream has a qualified shared-SRAM route and a reserved
+   test-owned region, each core writes a distinct signature, reads back its
+   own signature, and confirms the other core's signature. Otherwise, report
+   this optional check as not run; do not infer cross-core memory visibility.
 
 **Checks and pass criteria**
 
-* The R5 executes and reports first; M85 does not report application startup
-  before release.
+* The R5 bootloader log shows preload and M85 release before either
+  application-level result is accepted. Do not require the R5 application
+  banner to precede the M85 banner: the bootloader releases M85 before
+  branching to the R5 application.
 * Both core build IDs and payload checks match the programmed image.
 * M85 reaches its application without external intervention; both cores finish
   their bounded handshake and report PASS.
@@ -198,10 +212,14 @@ mistaking the decoded 1 MiB window for 1 MiB of physical storage.
 
 **Participants:** R5 and M85. **Priority:** P0.
 
-**Address constraints:** Use only `0x3000_0000–0x3007_FFFF` for allocations.
-Probe the documented upper-window alias at `0x3008_0000` only as a deliberate,
-reversible alias characterization, with no other core or bus master using the
-corresponding lower address.
+**Address constraints:** Use the capacity recorded for the exact programmed
+bitstream. The current RTL wrapper passes `ADDR_WIDTH=17` to a generic SRAM
+that indexes `memaddr[16:3]`, implying 128 KiB under the AXI byte-address
+convention; the NIC400 decodes a 1 MiB window. Confirm the SIE300 address
+convention and actual bitstream depth before setting bounds. Until then, restrict
+testing to a known-safe word and mark capacity/boundary coverage BLOCKED. Probe
+aliases only as deliberate, reversible characterization after the physical
+boundary is confirmed.
 
 **Procedure**
 
@@ -209,7 +227,7 @@ corresponding lower address.
    application could be running on a live system. Prefer a dedicated test
    image with no production data in the region.
 2. Each core runs address-dependent patterns, walking bits, inverse patterns,
-   and pseudorandom words over the entire 512 KiB region in bounded chunks.
+   and pseudorandom words over the entire confirmed capacity in bounded chunks.
    Include first/last words, aligned and supported unaligned accesses, and
    documented byte strobes if the CPU interface permits them.
 3. Perform address-distinct writes followed by readback and an address-alias
@@ -218,10 +236,10 @@ corresponding lower address.
    verifies it; reverse writer and reader. Apply required cache maintenance
    and memory barriers. Do not claim coherency from a cache-enabled test unless
    that property is explicitly implemented.
-5. If the upper alias is present in the selected RTL, save the lower-window
-   word, write a test value through `0x3008_0000`, confirm the corresponding
-   value at `0x3000_0000`, and restore the saved word. Avoid alias probing on a
-   live image or when the mapping is not confirmed.
+5. If aliasing is present in the selected bitstream, use the first confirmed
+   alias address, save the corresponding lower-window word, write and verify a
+   test value, then restore the saved word. Avoid alias probing on a live image
+   or when the mapping is not confirmed.
 
 **Checks and pass criteria**
 
@@ -397,32 +415,38 @@ documented retention across supported reset sources.
   unaffected processors and retained resources behave as specified.
 * Reset-cause reporting identifies the initiating source and is cleared or
   retained according to the documented register semantics.
-* The R5-first boot and M85 release work after system reset; local-reset
-  behavior matches explicit architecture requirements.
+* After system reset, bootloader logs/status show the documented preload and
+  M85 release sequence. Do not infer release order from the relative order of
+  R5/M85 application UART banners. Local-reset behavior matches explicit
+  architecture requirements.
 * No reset is issued during active DMA/QSPI/U85 traffic in this testcase.
 * Each stage has a bounded timeout and a board recovery procedure.
 
 **Notes:** Local-reset transactions are performed only while the reset target
 is quiescent until outstanding-transaction drain behavior is verified.
 
-### FW-MHU-001 — Bidirectional MHU and shared-memory handshake
+### FW-MHU-001 — Bidirectional MHU with optional shared memory
 
 **Purpose:** Verify R5↔M85 doorbell, mailbox, interrupt, and synchronization
-behavior without relying on an undocumented interprocessor protocol.
+behavior without relying on an undocumented interprocessor protocol. The
+primary MHU test must not depend on shared-SRAM capacity or alias assumptions.
 
 **Participants:** R5 and M85. **Priority:** P1.
 
 **Procedure**
 
-1. Define a test-only message structure with magic, protocol version, sequence,
-   length, payload pattern, and integrity check. Place payloads in a reserved,
-   legal shared-SRAM region; keep mailbox/doorbell programming to documented
-   registers.
-2. Initialize both endpoints, clear stale doorbell/mailbox state, and exchange
-   a bounded ready handshake.
-3. Send small, maximum-documented, and alternating-pattern payloads in each
-   direction. Receiver validates sequence, length, contents, and integrity
-   before acknowledging.
+1. Define a compact test-only message with magic, protocol version, run
+   generation, sequence, payload pattern, and integrity check. Carry the
+   primary test payload through documented MHU channels. Test a shared-SRAM
+   payload only as a separate extension after both masters' routes, the safe
+   address range, and cache policy are qualified.
+2. Initialize endpoint state before advertising readiness. Clear stale
+   doorbell/mailbox state only while the peer is known quiescent; do not clear a
+   pending message from a core that started earlier. Include a run generation
+   so stale state can be rejected. Then exchange a bounded ready handshake.
+3. Send small, maximum-documented, and alternating-pattern payloads through
+   MHU in each direction. The receiver validates sequence, length, contents,
+   and integrity before acknowledging.
 4. Exercise each documented channel or doorbell direction, one at a time, and
    then run a bounded sequence of back-to-back messages with distinct
    sequence numbers. Check IRQ source and clear semantics on both cores.
@@ -438,8 +462,10 @@ behavior without relying on an undocumented interprocessor protocol.
 * Each interrupt corresponds to a pending message and is cleared after service.
 * Both directions complete before deadlines; any error/fault status is
   reported and handled as documented.
-* Shared-memory visibility uses explicit barriers and cache maintenance where
-  required.
+* MHU transport passes independently of shared-SRAM testing. Shared-memory
+  visibility is claimed only in the optional qualified phase, with explicit
+  barriers and cache maintenance where required; otherwise report it as not
+  run.
 
 **Evidence:** Per-direction message counts, sequence/error totals, payload
 sizes, IRQ mapping, and reset generation.

@@ -20,7 +20,7 @@ The baseline milliSoC is a heterogeneous multiprocessor SoC with three primary c
 |---|---|
 | **Arm Cortex-R5** | Master processor: system control, real-time coordination, supervision of other cores |
 | **Arm Cortex-M85** | Programmable application core: data handling, signal processing, AI workloads |
-| **Configurable NPU / AI accelerator** | Hardware acceleration for neural-network inference (planned: Arm Ethos-U85 demonstrator, replaceable with custom research IP) |
+| **Configurable NPU / AI accelerator** | Hardware acceleration for neural-network inference (Ethos-U85 demonstrator integration is in progress and remains replaceable with custom research IP) |
 
 Supporting infrastructure includes a boot ROM, QSPI flash interface, private tightly-coupled
 memories (TCMs) for each core, shared memory for inter-processor communication, UART/timer
@@ -81,7 +81,7 @@ submodules:
 
 - **Git submodules** — clone with submodules, or initialise them after cloning (see below).
 - **Arm IP library** — a licensed Arm IP tree containing Cortex-M85 (AT640), Cortex-R5 (AT575),
-  and Corstone-101 (BP210) components, referenced via the `ARM_IP_LIBRARY_PATH` environment
+  Corstone-101 (BP210), and SIE300 (BP301) components, referenced via the `ARM_IP_LIBRARY_PATH` environment
   variable. None of this IP is included in the repository; builds and simulations fail without it.
 - **EDA tools** — Synopsys VCS (default), Siemens Questa, or Cadence Xcelium for RTL simulation.
 - **Toolchains** — Arm Development Studio 6 (`armclang`) for software builds.
@@ -164,7 +164,7 @@ preamble and DMA-copies each image into its core's TCM.
 milliSoC is under active development. The baseline heterogeneous boot path is working in
 RTL simulation.
 
-Working and verified in simulation (VCS, `hello` test, October 2026):
+Working and verified in simulation (VCS, `hello` test, November 2026):
 
 - **Boot process** — the R5-first two-stage boot works end to end: the R5 boots from boot ROM
   and runs the second-stage bootloader, which reads the flash-image preamble (see
@@ -177,24 +177,35 @@ Working and verified in simulation (VCS, `hello` test, October 2026):
 - **Cortex-R5** — integrated and working as the system master: boots, services interrupts,
   runs its applications.
 - **Cortex-M85** — integrated and running its application firmware from ITCM after release.
-- **Memory system** — boot ROM, SRAM, and QSPI flash controller integrated and proven along
-  the boot path; UART and timer peripherals working in simulation.
+- **Memory system** — boot ROM, private TCMs, and QSPI flash controller integrated and proven
+  along the boot path; UART and timer peripherals working in simulation. Shared-SRAM capacity
+  and alias behavior remain target-bitstream-dependent.
 - **Interrupts** — PL192 VIC integrated and driven by firmware (the GIC-400 was dropped in
   its favour).
 
 Still in progress:
 
-- **NPU** — preparation for configurable accelerator integration; no fixed NPU commitment.
-- **Applications** — only `hello` has been converted to the dual-core `_M`/`_R` split;
-  `reset_demo` still needs converting before `all_ds6` can build it.
+- **NPU** — Ethos-U85 and shared-memory integration is in progress; end-to-end NPU inference
+  and memory visibility are not yet verified across the target.
+- **Applications** — multiple dual-core `_M`/`_R` applications have been added for core
+  extensions, DMA, debug access, MHU, timers, shared memory, reset control, and U85
+  experimentation. `reset_demo` remains a legacy single-file demo and is not built by
+  `all_ds6`.
 - **Flows** — the VCS simulation flow and `ds6` software build flow are the verified paths.
   The lint, regression, FPGA, and ASIC makefile flows at the top level are placeholders, and
   the Questa run flow references an undefined `$(TB_TOP)` and does not work as-is.
 
-Historical analysis of an earlier R5 boot failure (an ISB-ordering sensitivity in bring-up)
-is retained in `docs/r5_boot_isb_sensitivity_analysis.md`; it predates the current working
-boot and should be read as background, not current status.
-
+Future work:
+- **R5 NPU + M85 DVFS** Workload optimisation, ideally with at least temperature sensing/throttling.
+  Depending on available IP we may not include voltage scaling. We would expect to at least have some PLL
+  frequency control for the compute cores and AI engine
+- **SDIO/off-chip non-volatile memory** Integration of some larger non-volatile memory for
+  AI model storage primarily
+- **RTOS for R5** Real-time operating system running on the R5
+- **Parameterise memory Sizes** Give top level parameters for system
+  memory sizes such as RAMs and ROM. As well as any other configurable IP inclusion.
+- **System ROM** Give software visibility to milliSoC configuration such
+  as RAM and ROM sizes.
 Status evolves quickly; always inspect the current repository and latest simulation logs rather
 than assuming the state described here.
 
@@ -205,9 +216,9 @@ than assuming the state described here.
 - `millisoc_sdk/AGENTS.md` — SDK notes, but **out of date** (e.g. still says
   DS-5 default, no in-tree CMSIS); trust the SDK Makefiles instead, or the
   SDK section of the root `AGENTS.md`.
-- `docs/` — Sphinx documentation skeleton (currently mostly empty).
+- `docs/` — Sphinx documentation skeleton; the overview and setup pages are placeholders.
 
 ## License and acknowledgements
 
-Developed for SoC Labs (www.soclabs.org), University of Southampton, under Arm Academic Access
+Developed by SoC Labs (www.soclabs.org), University of Southampton, under Arm Academic Access
 licence. See individual submodules for their own licence and contribution information.
