@@ -21,7 +21,7 @@ help:
 
 pdf:
 	make latexpdf
-	mv ./build/latex/millisoc.pdf ./milliSoC_Guide.pdf
+	mv -f ./build/latex/millisoc.pdf ./milliSoC_Guide.pdf
 
 clean:
 	rm -rf ./build

@@ -13,6 +13,28 @@ Configure the environment
    export ARM_IP_LIBRARY_PATH=/path/to/arm/ip_library
    source set_env.sh
 
+First-time project and IP setup
+-------------------------------
+
+The top-level Makefile target is named ``first_time_setup`` (there is no
+``first_time_build`` target in this checkout). From the project root, run it
+once when the generated project/IP collateral is not yet available:
+
+.. code-block:: console
+
+   make first_time_setup
+
+This runs the milliSoC project setup flow, builds the configured NIC-400
+component, and generates the Ethos-U85 logical files. It is separate from
+compiling the RTL or building firmware, so continue with the build commands
+below afterward.
+
+The command requires ``socrates_cli`` and the Ethos-U85 source under
+``$ARM_IP_LIBRARY_PATH/Ethos-U85/ethosu85``. Ethos-U85 generation also
+requires Perl 5.36 or newer and Python 3.7 or newer. The U85 generation step
+recreates ``millisoc_tech/logical/ethos_u85``; preserve any local changes in
+that generated directory before rerunning setup.
+
 Confirm that ``armclang``, ``armlink``, ``fromelf``, and ``vcs`` are available:
 
 .. code-block:: console

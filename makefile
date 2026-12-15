@@ -90,7 +90,13 @@ gen_defs:
 get_flash_model:
 	make -C $(SOCLABS_AHB_QSPI_DIR) get_flash_model
 
-first_time_setup:
+first_time_setup: get_flash_model
 	make -C $(SOCLABS_MILLISOC_TECH_DIR) make_project
 	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_nic400
 	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_u85
+	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_nic400_periph
+	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_cmsdk
+	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_dma350
+	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_mhu
+	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_soc400
+	make -C $(SOCLABS_MILLISOC_TECH_DIR) build_sram_ctrl

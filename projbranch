@@ -1,0 +1,20 @@
+#-----------------------------------------------------------------------------
+# SoC Labs Sub repository branch setup
+# A joint work commissioned on behalf of SoC Labs, under Arm Academic Access license.
+#
+# Contributors
+#
+# Daniel Newbrook (d.newbrook@soton.ac.uk)
+#
+# Copyright  2026, SoC Labs (www.soclabs.org)
+#-----------------------------------------------------------------------------
+# Each Repo needs to have its branch set manually in here - they will defaultly be checked out to main
+# Project Repository Subrepository Branch Index
+# Add your Accelerator Repository here
+asic_flow: main
+asic_library_tech: main
+generic_lib_tech: main
+millisoc_sdk: main
+millisoc_tech: main
+rtl_primitives_tech: main
+soctools_flow: main
