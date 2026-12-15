@@ -37,9 +37,6 @@ the right source tree, make a focused change, and test it. The
 
 .. toctree::
    :hidden:
-
-   millisoc
-   setup
     
 Indices and tables
 ==================

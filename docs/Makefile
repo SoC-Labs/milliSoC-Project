@@ -19,5 +19,9 @@ help:
 %: Makefile
 	@$(SPHINXBUILD) -M $@ "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
+pdf:
+	make latexpdf
+	mv ./build/latex/millisoc.pdf ./milliSoC_Guide.pdf
+
 clean:
 	rm -rf ./build
