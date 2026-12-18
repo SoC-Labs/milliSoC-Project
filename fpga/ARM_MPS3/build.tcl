@@ -60,6 +60,8 @@ set search_path ./
 read_flist "./flist/fpga_flist.f"
 read_verilog ./millisoc_fpga_wrapper.sv
 
+set_property file_type SystemVerilog [get_files sdax_s2mm.v]
+
 # Define any project-wide RTL macros here if required.
 set_property verilog_define {SDIO_AXI SDFRONTEND_SPLIT_TRISTATE} \
      [get_filesets sources_1]
