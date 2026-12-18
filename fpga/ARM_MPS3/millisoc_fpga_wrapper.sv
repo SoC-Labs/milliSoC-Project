@@ -48,10 +48,30 @@ module millisoc_fpga_wrapper(
     inout wire [7:0]        c0_ddr4_dqs_c,
     inout wire [7:0]        c0_ddr4_dqs_t,
     output wire             c0_ddr4_odt,
-    output wire             c0_ddr4_reset_n
+    output wire             c0_ddr4_reset_n,
 
+    // User SD
+    output wire             USD_CLK,
+    inout  wire             USD_CMD,
+    inout  wire [3:0]       USD_DAT,
+    input  wire             USD_NCD,
 
+    // FPGA Tie offs
+    output wire             MMB_IDCLK,
+    output wire             EMMC_CLK,
+    output wire             IOFPGA_SYSWDT,
+    output wire             WDOG_RREQ,
+    output wire             SMBM_nWAIT,
+    output wire             CFG_DATAOUT
 );
+
+// Tie off
+assign MMB_IDCLK = 1'b0;
+assign EMMC_CLK = 1'b0;
+assign IOFPGA_SYSWDT = 1'b0;
+assign WDOG_RREQ = 1'b0;
+assign SMBM_nWAIT = 1'b1;
+assign CFG_DATAOUT = 1'b0; 
 
 // Attach QSPI To PMOD0
 wire [3:0]  QSPI_IO_o;
@@ -76,6 +96,33 @@ wire SWDOEN;
 
 assign SWDITMS = CS_TMS;
 assign CS_TMS = SWDOEN ? SWDO : 1'bz;
+
+
+// Reset Synchronizer
+wire  DDR_nrst;
+wire  millisoc_nrst;
+reg [1:0]   millisoc_sync_nrst;
+reg [1:0]   ddr_sync_nrst;
+
+always @(posedge OSCCLK[1] or negedge CB_nPOR) begin
+    if(!CB_nPOR) begin
+        millisoc_sync_nrst <= 2'b00;
+    end else begin
+        millisoc_sync_nrst <= {millisoc_sync_nrst[0],1'b1}; 
+    end
+end
+
+assign millisoc_nrst = millisoc_sync_nrst[1];
+
+always @(posedge EXT_CLK or negedge CB_nPOR) begin
+    if(!CB_nPOR) begin
+        ddr_sync_nrst <= 2'b00;
+    end else begin
+        ddr_sync_nrst <= {ddr_sync_nrst[0],1'b1}; 
+    end
+end
+
+assign DDR_nrst = ddr_sync_nrst[1];
 
 // EXT AXI bus
 
@@ -117,11 +164,59 @@ wire            RREADY_EXT;
 
 wire EXT_CLK;
 
+// SDIO PHY to MAC Signals
+wire             SDIO_o_cfg_ddr;
+wire             SDIO_o_cfg_ds;
+wire             SDIO_o_cfg_dscmd;
+wire [4:0]       SDIO_o_cfg_sample_shift;
+wire [7:0]       SDIO_o_sdclk;
+wire             SDIO_o_cmd_en;
+wire             SDIO_o_cmd_tristate;
+wire [1:0]       SDIO_o_cmd_data;
+wire             SDIO_o_data_en;
+wire             SDIO_o_data_tristate;
+wire             SDIO_o_rx_en;
+wire [31:0]      SDIO_o_tx_data;
+wire [1:0]       SDIO_i_cmd_strb;
+wire [1:0]       SDIO_i_cmd_data;
+wire             SDIO_i_cmd_collision;
+wire             SDIO_i_card_busy;
+wire [1:0]       SDIO_i_rx_strb;
+wire [15:0]      SDIO_i_rx_data;
+wire             SDIO_i_crcack;
+wire             SDIO_i_crcnak;
+wire             SD_O_1P8V;
+wire             SDIO_AC_VALID;
+wire [1:0]       SDIO_AC_DATA;
+wire             SDIO_AD_VALID;
+wire [31:0]      SDIO_AD_DATA;
+
+// SDIO
+wire         SDIO_CMD_tri;
+wire         SDIO_CMD_o;
+wire         SDIO_CMD_i;
+wire [3:0]   SDIO_DAT_tri;
+wire [3:0]   SDIO_DAT_o;
+wire [3:0]   SDIO_DAT_i;
+
+assign USD_CMD = SDIO_CMD_tri ? 1'bz : SDIO_CMD_o;
+assign SDIO_CMD_i = USD_CMD;
+
+assign USD_DAT[0] = SDIO_DAT_tri[0] ? 1'bz: SDIO_DAT_o[0] ;
+assign USD_DAT[1] = SDIO_DAT_tri[1] ? 1'bz: SDIO_DAT_o[1] ;
+assign USD_DAT[2] = SDIO_DAT_tri[2] ? 1'bz: SDIO_DAT_o[2] ;
+assign USD_DAT[3] = SDIO_DAT_tri[3] ? 1'bz: SDIO_DAT_o[3] ;
+
+assign SDIO_DAT_i[0] = USD_DAT[0];
+assign SDIO_DAT_i[1] = USD_DAT[1];
+assign SDIO_DAT_i[2] = USD_DAT[2];
+assign SDIO_DAT_i[3] = USD_DAT[3];
+
 millisoc_system u_millisoc(
     .FCLK(OSCCLK[1]),
     .RT_CLK(OSCCLK[0]), // 24 MHz fixed clock for RT peripherals
     .EXT_CLK(EXT_CLK),
-    .nPORESET(CB_nPOR),
+    .nPORESET(millisoc_nrst),
     .QSPI_SCLK(QSPI_SCLK),
     .QSPI_nCS(QSPI_nCS),
     .QSPI_IO_o(QSPI_IO_o),
@@ -201,7 +296,33 @@ millisoc_system u_millisoc(
     .RRESP_EXT(RRESP_EXT),
     .RLAST_EXT(RLAST_EXT),
     .RVALID_EXT(RVALID_EXT),
-    .RREADY_EXT(RREADY_EXT)
+    .RREADY_EXT(RREADY_EXT),
+
+    .SDIO_o_cfg_ddr(SDIO_o_cfg_ddr),
+    .SDIO_o_cfg_ds(SDIO_o_cfg_ds),
+    .SDIO_o_cfg_dscmd(SDIO_o_cfg_dscmd),
+    .SDIO_o_cfg_sample_shift(SDIO_o_cfg_sample_shift),
+    .SDIO_o_sdclk(SDIO_o_sdclk),
+    .SDIO_o_cmd_en(SDIO_o_cmd_en),
+    .SDIO_o_cmd_tristate(SDIO_o_cmd_tristate),
+    .SDIO_o_cmd_data(SDIO_o_cmd_data),
+    .SDIO_o_data_en(SDIO_o_data_en),
+    .SDIO_o_data_tristate(SDIO_o_data_tristate),
+    .SDIO_o_rx_en(SDIO_o_rx_en),
+    .SDIO_o_tx_data(SDIO_o_tx_data),
+    .SDIO_i_cmd_strb(SDIO_i_cmd_strb),
+    .SDIO_i_cmd_data(SDIO_i_cmd_data),
+    .SDIO_i_cmd_collision(SDIO_i_cmd_collision),
+    .SDIO_i_card_busy(SDIO_i_card_busy),
+    .SDIO_i_rx_strb(SDIO_i_rx_strb),
+    .SDIO_i_rx_data(SDIO_i_rx_data),
+    .SDIO_i_crcack(SDIO_i_crcack),
+    .SDIO_i_crcnak(SDIO_i_crcnak),
+    .SD_O_1P8V(SD_O_1P8V),
+    .SDIO_AC_VALID(SDIO_AC_VALID),
+    .SDIO_AC_DATA(SDIO_AC_DATA),
+    .SDIO_AD_VALID(SDIO_AD_VALID),
+    .SDIO_AD_DATA(SDIO_AD_DATA),
 );
 
 
@@ -261,13 +382,64 @@ ddr_design_wrapper u_ddr_wrapper(
 
     .C0_SYS_CLK_0_clk_n(c0_sys_clk_n),
     .C0_SYS_CLK_0_clk_p(c0_sys_clk_p),
-    .c0_ddr4_aresetn_0(CB_nPOR),
+    .c0_ddr4_aresetn_0(DDR_nrst),
     .c0_ddr4_ui_clk_0(EXT_CLK),
     .c0_ddr4_ui_clk_sync_rst_0(),
     .c0_init_calib_complete_0(USER_nLED[0]),
     .dbg_bus_0(),
     .dbg_clk_0(),
-    .sys_rst_0(~CB_nPOR)
+    .sys_rst_0(~DDR_nrst)
 );
+
+
+`define VERILATOR
+sdfrontend #(
+    .OPT_SERDES(1'b0),
+    .OPT_DDR(1'b0),
+    .OPT_COLLISION(1'b0),
+    .OPT_CRCTOKEN(1'b1),
+    .BUSY_CLOCKS(16),
+    .NUMIO(4)
+) u_sdio_frontend (
+    .i_clk(OSCCLK[1]),
+    .i_hsclk(OSCCLK[1]),
+    .i_reset(~millisoc_nrst),
+    .i_cfg_ddr(SDIO_o_cfg_ddr),
+    .i_cfg_ds(SDIO_o_cfg_ds),
+    .i_cfg_dscmd(SDIO_o_cfg_dscmd),
+    .i_sample_shift(SDIO_o_cfg_sample_shift),
+    .i_sdclk(SDIO_o_sdclk),
+    .i_cmd_en(SDIO_o_cmd_en),
+    .i_cmd_tristate(SDIO_o_cmd_tristate),
+    .i_cmd_data(SDIO_o_cmd_data),
+    .i_data_en(SDIO_o_data_en),
+    .i_rx_en(SDIO_o_rx_en),
+    .i_data_tristate(SDIO_o_data_tristate),
+    .i_tx_data(SDIO_o_tx_data),
+    .o_data_busy(SDIO_i_card_busy),
+    .o_cmd_strb(SDIO_i_cmd_strb),
+    .o_cmd_data(SDIO_i_cmd_data),
+    .o_cmd_collision(SDIO_i_cmd_collision),
+    .o_crcack(SDIO_i_crcack),
+    .o_crcnak(SDIO_i_crcnak),
+    .o_rx_strb(SDIO_i_rx_strb),
+    .o_rx_data(SDIO_i_rx_data),
+    .MAC_VALID(SDIO_AC_VALID),
+    .MAC_DATA(SDIO_AC_DATA),
+    .MAD_VALID(SDIO_AD_VALID),
+    .MAD_DATA(SDIO_AD_DATA),
+
+    .o_ck(USD_CLK),
+    .i_ds(1'b0), // could use USD_NCD
+    .io_cmd_tristate(SDIO_CMD_tri),
+    .o_cmd(SDIO_CMD_o),
+    .i_cmd(SDIO_CMD_i),
+    .io_dat_tristate(SDIO_DAT_tri),
+    .o_dat(SDIO_DAT_o),
+    .i_dat(SDIO_DAT_i),
+
+    .o_debug()
+);
+
 
 endmodule

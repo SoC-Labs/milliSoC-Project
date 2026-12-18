@@ -26,3 +26,6 @@ $(LINT_DIR):
 
 lint_hal: $(LINT_DIR)
 	cd $(LINT_DIR); hal $(HAL_FLAGS) -f $(SOCLABS_PROJECT_DIR)/lint/milliSoC_lint.f
+
+verilator_lint: $(LINT_DIR) 
+	cd $(LINT_DIR); verilator --lint-only -sv -Wall -Werror-WIDTH -f $(SOCLABS_PROJECT_DIR)/lint/milliSoC_lint.f
