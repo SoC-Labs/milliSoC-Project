@@ -61,8 +61,8 @@ read_flist "./flist/fpga_flist.f"
 read_verilog ./millisoc_fpga_wrapper.sv
 
 # Define any project-wide RTL macros here if required.
-# set_property verilog_define {SYNTHESIS FPGA} \
-#     [get_filesets sources_1]
+set_property verilog_define {SDIO_AXI SDFRONTEND_SPLIT_TRISTATE} \
+     [get_filesets sources_1]
 
 # ----------------------------
 # Top-level configuration

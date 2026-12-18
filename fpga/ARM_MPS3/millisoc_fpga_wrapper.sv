@@ -322,7 +322,7 @@ millisoc_system u_millisoc(
     .SDIO_AC_VALID(SDIO_AC_VALID),
     .SDIO_AC_DATA(SDIO_AC_DATA),
     .SDIO_AD_VALID(SDIO_AD_VALID),
-    .SDIO_AD_DATA(SDIO_AD_DATA),
+    .SDIO_AD_DATA(SDIO_AD_DATA)
 );
 
 
@@ -349,7 +349,7 @@ ddr_design_wrapper u_ddr_wrapper(
     .C0_DDR4_S_AXI_0_arlen(ARLEN_EXT),
     .C0_DDR4_S_AXI_0_arlock(ARLOCK_EXT),
     .C0_DDR4_S_AXI_0_arprot(ARPROT_EXT),
-    .C0_DDR4_S_AXI_0_arqos(ARQOS_EXT),
+    .C0_DDR4_S_AXI_0_arqos(4'hF),
     .C0_DDR4_S_AXI_0_arready(ARREADY_EXT),
     .C0_DDR4_S_AXI_0_arsize(ARSIZE_EXT),
     .C0_DDR4_S_AXI_0_arvalid(ARVALID_EXT),
@@ -360,7 +360,7 @@ ddr_design_wrapper u_ddr_wrapper(
     .C0_DDR4_S_AXI_0_awlen(AWLEN_EXT),
     .C0_DDR4_S_AXI_0_awlock(AWLOCK_EXT),
     .C0_DDR4_S_AXI_0_awprot(AWPROT_EXT),
-    .C0_DDR4_S_AXI_0_awqos(AWQOS_EXT),
+    .C0_DDR4_S_AXI_0_awqos(4'hF),
     .C0_DDR4_S_AXI_0_awready(AWREADY_EXT),
     .C0_DDR4_S_AXI_0_awsize(AWSIZE_EXT),
     .C0_DDR4_S_AXI_0_awvalid(AWVALID_EXT),

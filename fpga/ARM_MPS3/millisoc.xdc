@@ -66,6 +66,18 @@ set_false_path -hold -from [get_ports QSPI_D1 ]
 set_false_path -hold -from [get_ports QSPI_D2 ]
 set_false_path -hold -from [get_ports QSPI_D3 ]
 
+
+# SDIO_CLK 
+create_generated_clock -name sdio_clk_pad \
+    -source [get_ports {OSCCLK[1]}] \
+    -divide_by 2 \
+    [get_ports USD_CLK]
+# Coarse budgets against a 100 ns period at the fastest rate. The Pmod MicroSD
+# sits directly on the header; the card's own tOD/tISU are a few ns.
+set_output_delay -clock sdio_clk_pad -max 10.0 [get_ports {USD_CMD USD_DAT[*]}]
+set_input_delay  -clock sdio_clk_pad -max 20.0 [get_ports {USD_CMD USD_DAT[*]}]
+
+
 # -----------------------------------------------------------------------------
 # Chip select
 # -----------------------------------------------------------------------------
