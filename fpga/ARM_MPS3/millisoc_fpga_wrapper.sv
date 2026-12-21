@@ -65,6 +65,10 @@ module millisoc_fpga_wrapper(
     output wire             CFG_DATAOUT
 );
 
+// Wire defs
+wire EXT_CLK;
+
+
 // Tie off
 assign MMB_IDCLK = 1'b0;
 assign EMMC_CLK = 1'b0;
@@ -126,7 +130,7 @@ assign DDR_nrst = ddr_sync_nrst[1];
 
 // EXT AXI bus
 
-wire [8:0]      AWID_EXT;
+wire [9:0]      AWID_EXT;
 wire [31:0]     AWADDR_EXT;
 wire [7:0]      AWLEN_EXT;
 wire [2:0]      AWSIZE_EXT;
@@ -141,11 +145,11 @@ wire [7:0]      WSTRB_EXT;
 wire            WLAST_EXT;
 wire            WVALID_EXT;
 wire            WREADY_EXT;
-wire  [8:0]     BID_EXT;
+wire  [9:0]     BID_EXT;
 wire  [1:0]     BRESP_EXT;
 wire            BVALID_EXT;
 wire            BREADY_EXT;
-wire [8:0]      ARID_EXT;
+wire [9:0]      ARID_EXT;
 wire [31:0]     ARADDR_EXT;
 wire [7:0]      ARLEN_EXT;
 wire [2:0]      ARSIZE_EXT;
@@ -155,14 +159,13 @@ wire [3:0]      ARCACHE_EXT;
 wire [2:0]      ARPROT_EXT;
 wire            ARVALID_EXT;
 wire            ARREADY_EXT;
-wire  [8:0]     RID_EXT;
+wire  [9:0]     RID_EXT;
 wire  [63:0]    RDATA_EXT;
 wire  [1:0]     RRESP_EXT;
 wire            RLAST_EXT;
 wire            RVALID_EXT;
 wire            RREADY_EXT;
 
-wire EXT_CLK;
 
 // SDIO PHY to MAC Signals
 wire             SDIO_o_cfg_ddr;

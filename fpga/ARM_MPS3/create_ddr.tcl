@@ -15,7 +15,7 @@ set_property -dict [list \
 set_property -dict [list CONFIG.C0.DDR4_AxiIDWidth.VALUE_SRC USER] [get_bd_cells ddr4_0]
 set_property -dict [list \
   CONFIG.C0.DDR4_AxiDataWidth {64} \
-  CONFIG.C0.DDR4_AxiIDWidth {9} \
+  CONFIG.C0.DDR4_AxiIDWidth {10} \
 ] [get_bd_cells ddr4_0]
 
 set_property CONFIG.C0.DDR4_InputClockPeriod {14080} [get_bd_cells ddr4_0]
